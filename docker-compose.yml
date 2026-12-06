@@ -1,0 +1,44 @@
+services:
+  store:
+    build:
+      context: .
+      dockerfile: store/Dockerfile
+    volumes:
+      - store_data:/app/data
+    healthcheck: &api-health
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2).close()"]
+      interval: 3s
+      timeout: 3s
+      retries: 5
+
+  analyze:
+    build:
+      context: .
+      dockerfile: analyze/Dockerfile
+    environment:
+      STORE_URL: http://store:8000
+    volumes:
+      - analyze_data:/app/data
+    depends_on:
+      store:
+        condition: service_healthy
+    healthcheck: *api-health
+
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    environment:
+      STORE_URL: http://store:8000
+      ANALYZE_URL: http://analyze:8000
+    depends_on:
+      store:
+        condition: service_healthy
+      analyze:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8000"
+
+volumes:
+  store_data:
+  analyze_data:
